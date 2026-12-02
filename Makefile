@@ -23,9 +23,9 @@ traffic: ## Send test traffic through HAProxy (DURATION=60)
 
 check: ## Validate the HAProxy, Prometheus, Alloy and Compose configs
 	docker compose config --quiet
-	docker run --rm -v ./haproxy/haproxy.cfg:/cfg:ro haproxy:3.4.9-alpine haproxy -c -f /cfg
-	docker run --rm -v ./prometheus/prometheus.yml:/cfg:ro --entrypoint promtool prom/prometheus:v3.16.0 check config /cfg
-	docker run --rm -v ./alloy/config.alloy:/cfg:ro grafana/alloy:v1.22.0 fmt /cfg | diff -u alloy/config.alloy -
+	docker compose run --rm --no-deps haproxy haproxy -c -f /usr/local/etc/haproxy/haproxy.cfg
+	docker compose run --rm --no-deps --entrypoint promtool prometheus check config /etc/prometheus/prometheus.yml
+	docker compose run --rm --no-deps alloy fmt /etc/alloy/config.alloy | diff -u alloy/config.alloy -
 
 smoke: ## Test a running stack end to end
 	./scripts/smoke-test.sh
