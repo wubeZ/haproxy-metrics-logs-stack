@@ -1,7 +1,13 @@
-FROM node:12
+FROM node:26-alpine
+
 WORKDIR /app
-COPY package*.json /app/
-COPY ./ /app/
-RUN npm install
-CMD ["npm", "run", "start"]
+ENV NODE_ENV=production
+
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+
+COPY index.js ./
+
+USER node
 EXPOSE 9999
+CMD ["node", "index.js"]
