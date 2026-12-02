@@ -2,40 +2,59 @@
 // each line to Loki.
 
 discovery.docker "haproxy" {
-  host             = "unix:///var/run/docker.sock"
-  refresh_interval = "5s"
+	host             = "unix:///var/run/docker.sock"
+	refresh_interval = "5s"
 
-  filter {
-    name   = "label"
-    values = ["com.docker.compose.service=haproxy"]
-  }
+	filter {
+		name   = "label"
+		values = ["com.docker.compose.service=haproxy"]
+	}
 }
 
 discovery.relabel "haproxy" {
-  targets = []
+	targets = []
 
-  rule {
-    source_labels = ["__meta_docker_container_name"]
-    regex         = "/(.*)"
-    target_label  = "container"
-  }
+	rule {
+		source_labels = ["__meta_docker_container_name"]
+		regex         = "/(.*)"
+		target_label  = "container"
+	}
 
-  rule {
-    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
-    target_label  = "service"
-  }
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		target_label  = "service"
+	}
 }
 
 loki.source.docker "haproxy" {
-  host          = "unix:///var/run/docker.sock"
-  targets       = discovery.docker.haproxy.targets
-  relabel_rules = discovery.relabel.haproxy.rules
-  labels        = { job = "haproxy" }
-  forward_to    = [loki.write.local.receiver]
+	host          = "unix:///var/run/docker.sock"
+	targets       = discovery.docker.haproxy.targets
+	relabel_rules = discovery.relabel.haproxy.rules
+	labels        = {job = "haproxy"}
+	forward_to    = [loki.process.haproxy.receiver]
+}
+
+// Add a level label from the status code, so Grafana colors log lines:
+// 5xx is error, 4xx is warn, everything else is info.
+loki.process "haproxy" {
+	stage.regex {
+		expression = `"status": (?P<status_class>[0-9])`
+	}
+
+	stage.template {
+		source   = "level"
+		template = `{{ if eq .status_class "5" }}error{{ else if eq .status_class "4" }}warn{{ else }}info{{ end }}`
+	}
+
+	stage.labels {
+		values = {level = ""}
+	}
+
+	forward_to = [loki.write.local.receiver]
 }
 
 loki.write "local" {
-  endpoint {
-    url = "http://loki:3100/loki/api/v1/push"
-  }
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
 }
