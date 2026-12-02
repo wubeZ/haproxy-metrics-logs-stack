@@ -5,6 +5,8 @@
 
 A Docker Compose stack that puts HAProxy in front of four demo backends and sends its metrics to Prometheus and its access logs to Loki. Grafana starts with a ready-made dashboard, so you can see traffic, errors, latency and backend health a minute after cloning.
 
+You can put the same setup in front of any web application. HAProxy spreads requests across several app servers, checks each one every 2 seconds, and stops sending traffic to a server that fails. Every request is recorded, so you can watch error rates and response times as they happen and find the exact requests behind a spike.
+
 ![HAProxy overview dashboard in Grafana](docs/dashboard.png)
 
 ## Quick start
