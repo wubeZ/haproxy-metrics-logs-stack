@@ -1,116 +1,106 @@
-version: '3.9'
+name: hmls
 
-networks:
-  my-network:
-    driver: bridge
+x-backend: &backend
+  build: ./test-app
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://localhost:9999/healthz"]
+    interval: 5s
+    timeout: 3s
+    retries: 5
 
 services:
   haproxy:
-    build:
-      context: ./haproxy
+    image: haproxy:3.4.9-alpine
+    restart: unless-stopped
     ports:
-      - "80:80"       # Frontend port
-      - "8404:8404"   # Stats endpoint
+      - "80:80"       # Traffic
+      - "8404:8404"   # Stats page
       - "8405:8405"   # Prometheus metrics
     volumes:
-      - ./haproxy/log/haproxy.log:/var/log/haproxy.log:rw
-    networks:
-      - my-network
-    container_name: haproxy
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
     depends_on:
-      - backend-app1
-      - backend-app2
-      - backend-app3
-      - backend-app4
-  
-  prometheus:
-    build: 
-      context: ./prometheus
-    networks:
-      - my-network
+      backend-app1: { condition: service_healthy }
+      backend-app2: { condition: service_healthy }
+      backend-app3: { condition: service_healthy }
+      backend-app4: { condition: service_healthy }
+
+  alloy:
+    image: grafana/alloy:v1.22.0
+    restart: unless-stopped
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
     ports:
-      - "9090:9090"
-    container_name: prometheus
+      - "12345:12345" # Alloy UI
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+    depends_on:
+      - loki
 
   loki:
-    build: 
-      context: ./loki
-    networks:
-      - my-network
-    volumes:
-      - ./loki/loki-config.yml:/etc/loki/loki-config.yml:ro
-      - ./loki/loki-data:/loki
-      - /var/run/docker.sock:/var/run/docker.sock # Scrape Docker logs
+    image: grafana/loki:3.7.11
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/loki-config.yml"]
     ports:
       - "3100:3100"
-    command: ["-config.file=/etc/loki/loki-config.yml", "-config.expand-env=true", "-log.level=debug"]
-    container_name: loki
-    depends_on:
-      - prometheus
-
-  promtail:
-    build:
-      context: ./promtail
-    networks:
-      - my-network
     volumes:
-      - /var/log:/var/log:ro
-      - /var/run/docker.sock:/var/run/docker.sock
-    container_name: promtail
+      - ./loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki-data:/loki
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
 
   grafana:
-    image: grafana/grafana:latest
-    networks:
-      - my-network
+    image: grafana/grafana:13.3.2
+    restart: unless-stopped
     ports:
       - "3000:3000"
-    container_name: grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      # Visitors can view the dashboard without logging in.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/haproxy.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
     depends_on:
       - prometheus
       - loki
-  
-  # The following are the backend services
+
   backend-app1:
-    build:
-      context: ./test-app
-    ports:
-      - "2222:9999"
-    environment:
-      - APPID=2222
-    container_name: backend-app1
-    networks:
-      - my-network
+    <<: *backend
+    environment: { APPID: app1 }
 
   backend-app2:
-    build:
-      context: ./test-app
-    ports:
-      - "3333:9999"
-    environment:
-      - APPID=3333
-    container_name: backend-app2
-    networks:
-      - my-network
+    <<: *backend
+    environment: { APPID: app2 }
 
   backend-app3:
-    build:
-      context: ./test-app
-    ports:
-      - "4444:9999"
-    environment:
-      - APPID=4444
-    container_name: backend-app3
-    networks:
-      - my-network
+    <<: *backend
+    environment: { APPID: app3 }
 
   backend-app4:
-    build:
-      context: ./test-app
-    ports:
-      - "5555:9999"
-    environment:
-      - APPID=5555
-    container_name: backend-app4
-    networks:
-      - my-network
+    <<: *backend
+    environment: { APPID: app4 }
 
+volumes:
+  alloy-data:
+  loki-data:
+  prometheus-data:
+  grafana-data:

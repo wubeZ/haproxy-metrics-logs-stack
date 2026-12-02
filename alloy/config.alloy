@@ -1,0 +1,41 @@
+// Read the HAProxy container's stdout through the Docker socket and push
+// each line to Loki.
+
+discovery.docker "haproxy" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "5s"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.service=haproxy"]
+  }
+}
+
+discovery.relabel "haproxy" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "haproxy" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.haproxy.targets
+  relabel_rules = discovery.relabel.haproxy.rules
+  labels        = { job = "haproxy" }
+  forward_to    = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
