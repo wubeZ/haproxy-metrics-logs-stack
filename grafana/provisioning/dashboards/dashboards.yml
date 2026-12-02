@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: hmls
+    folder: HMLS
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards
