@@ -1,0 +1,2 @@
+# Collapse the lockfile in diffs and leave it out of language stats.
+test-app/package-lock.json linguist-generated=true
