@@ -645,7 +645,7 @@
       },
       "targets": [
         {
-          "expr": "topk(10, sum by (path) (count_over_time({job=\"haproxy\"} | json | __error__=\"\" | path!=\"\" [15m])))",
+          "expr": "topk(10, sum by (path) (count_over_time({job=\"haproxy\"} | json | __error__=\"\" | frontend=\"http80\" | path!=\"\" [15m])))",
           "legendFormat": "{{path}}",
           "queryType": "range",
           "step": "1m",
@@ -722,7 +722,7 @@
       },
       "targets": [
         {
-          "expr": "{job=\"haproxy\"} | json | __error__=\"\" | status >= 400 | line_format \"{{.status}} {{.method}} {{.path}} -> {{.backend}}/{{.server}} {{.time_total_ms}}ms\"",
+          "expr": "{job=\"haproxy\"} | json | __error__=\"\" | frontend=\"http80\" | status >= 400 | line_format \"{{.status}} {{.method}} {{.path}} -> {{.backend}}/{{.server}} {{.time_total_ms}}ms\"",
           "refId": "A",
           "datasource": {
             "type": "loki",
@@ -754,7 +754,7 @@
       },
       "targets": [
         {
-          "expr": "{job=\"haproxy\"} | json | __error__=\"\" | line_format \"{{.status}} {{.method}} {{.path}} -> {{.backend}}/{{.server}} {{.time_total_ms}}ms\"",
+          "expr": "{job=\"haproxy\"} | json | __error__=\"\" | frontend=\"http80\" | line_format \"{{.status}} {{.method}} {{.path}} -> {{.backend}}/{{.server}} {{.time_total_ms}}ms\"",
           "refId": "A",
           "datasource": {
             "type": "loki",
