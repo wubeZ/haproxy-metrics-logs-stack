@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Validate configs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check HAProxy, Prometheus, Alloy and Compose configs
+        run: make check
+
+      - name: Lint shell scripts
+        run: shellcheck scripts/*.sh
+
+      - name: Check dashboard JSON
+        run: python3 -m json.tool grafana/dashboards/haproxy.json > /dev/null
+
+  smoke:
+    name: Smoke test
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start the stack
+        run: make up
+
+      - name: Run smoke test
+        run: make smoke
+
+      - name: Show container logs
+        if: failure()
+        run: docker compose logs --no-color --tail 100
+
+      - name: Stop the stack
+        if: always()
+        run: make clean
