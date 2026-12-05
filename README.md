@@ -7,7 +7,7 @@ A Docker Compose stack that puts HAProxy in front of four demo backends and send
 
 You can put the same setup in front of any web application. HAProxy spreads requests across several app servers, checks each one every 2 seconds, and stops sending traffic to a server that fails. Every request is recorded, so you can watch error rates and response times as they happen and find the exact requests behind a spike.
 
-![HAProxy overview dashboard in Grafana](docs/dashboard.png)
+![The Grafana dashboard under test traffic: one backend is stopped, Servers up drops to 3 and its health turns red, then it is started again and recovers](docs/demo.gif)
 
 ## Quick start
 
@@ -21,6 +21,8 @@ make traffic   # send 60 seconds of mixed requests through HAProxy
 ```
 
 Open <http://localhost:3000>. The HAProxy overview dashboard is the home page and needs no login. To edit dashboards, sign in as `admin` with password `admin`.
+
+![HAProxy overview dashboard in Grafana](docs/dashboard.png)
 
 `make down` stops the stack and keeps its data. `make clean` also deletes the data volumes.
 
@@ -140,6 +142,7 @@ Run `make check` before restarting to catch syntax errors. To change the dashboa
 ```
 .
 ├── alloy/config.alloy             # Log pipeline from Docker to Loki
+├── docs/                          # README images and the script that records the demo GIF
 ├── grafana/
 │   ├── dashboards/haproxy.json    # HAProxy overview dashboard
 │   └── provisioning/              # Data sources and dashboard loader
