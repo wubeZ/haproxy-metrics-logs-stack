@@ -1,0 +1,21 @@
+name: dontrun
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Scan for files that run on their own
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: wubeZ/dontrun@661449d7a1060f7f26158ba3aeafa1968201a134 # v0.9.0
+        with:
+          fail-on: warning
